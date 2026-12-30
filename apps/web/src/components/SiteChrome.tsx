@@ -6,12 +6,15 @@ export function SiteHeader() {
       <Link className="text-xs font-semibold tracking-[0.25em]" to="/">
         AI <span className="font-normal text-stone-500">LENS</span>
       </Link>
-      <nav aria-label="Main navigation" className="flex items-center gap-5 text-xs">
-        <Link className="uppercase tracking-[0.14em] text-stone-600 hover:text-stone-950" to="/">
+      <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-5">
+        <Link
+          className="text-[10px] uppercase tracking-[0.12em] text-stone-600 hover:text-stone-950 sm:text-xs"
+          to="/"
+        >
           Create listing
         </Link>
         <Link
-          className="uppercase tracking-[0.14em] text-stone-600 hover:text-stone-950"
+          className="text-[10px] uppercase tracking-[0.12em] text-stone-600 hover:text-stone-950 sm:text-xs"
           to="/listings"
         >
           Saved listings

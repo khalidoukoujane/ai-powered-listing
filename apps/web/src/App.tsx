@@ -23,6 +23,57 @@ const EXTENSION_MIME: Record<string, string> = {
   webp: "image/webp",
 };
 
+const DEMO_IMAGES = [
+  {
+    label: "Shoulder bag",
+    filename: "demo-shoulder-bag.png",
+    path: "/demo/shoulder-bag.png",
+    analysis: {
+      brand: null,
+      category: "Shoulder bag",
+      model: null,
+      color: "Dark brown",
+      material: null,
+      visibleCondition: null,
+      title: "Sample dark-brown shoulder bag",
+      description:
+        "A structured dark-brown shoulder bag with a top handle and front clasp. This is a synthetic demo illustration, not a real product listing.",
+    },
+  },
+  {
+    label: "Loafers",
+    filename: "demo-black-loafers.png",
+    path: "/demo/black-loafers.png",
+    analysis: {
+      brand: null,
+      category: "Loafers",
+      model: null,
+      color: "Black",
+      material: null,
+      visibleCondition: null,
+      title: "Sample pair of black loafers",
+      description:
+        "A pair of black loafers with a clean, understated shape and visible strap details. This is a synthetic demo illustration, not a real product listing.",
+    },
+  },
+  {
+    label: "Patterned scarf",
+    filename: "demo-patterned-scarf.png",
+    path: "/demo/patterned-scarf.png",
+    analysis: {
+      brand: null,
+      category: "Scarf",
+      model: null,
+      color: "Sage, cream, and rust",
+      material: null,
+      visibleCondition: null,
+      title: "Sample geometric-pattern scarf",
+      description:
+        "A folded scarf illustration with an original geometric pattern in sage, cream, and rust. Fabric content is not verified; this is not a real product listing.",
+    },
+  },
+];
+
 function validateImageMetadata(file: File): string | null {
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
   const expectedMime = EXTENSION_MIME[extension];
@@ -71,12 +122,14 @@ function CreateListingPage() {
   const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<ProductAnalysis | null>(null);
+  const [demoAnalysis, setDemoAnalysis] = useState<ProductAnalysis | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -111,10 +164,12 @@ function CreateListingPage() {
     }
   }
 
-  async function chooseFile(file?: File) {
+  async function chooseFile(file?: File, sampleAnalysis?: ProductAnalysis) {
     if (!file || isValidating || isUploading || isAnalyzing || isSaving) return;
     setUploadError(null);
+    setSaveError(null);
     setAnalysis(null);
+    setDemoAnalysis(null);
     setAnalysisError(null);
     if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
     setUploadedImage(null);
@@ -135,12 +190,32 @@ function CreateListingPage() {
     }
 
     setSelectedFile(file);
+    setDemoAnalysis(sampleAnalysis ?? null);
+  }
+
+  async function chooseDemoImage(demo: (typeof DEMO_IMAGES)[number]) {
+    if (isLoadingDemo || isValidating || isUploading || isAnalyzing || isSaving) return;
+    setIsLoadingDemo(true);
+    try {
+      const response = await fetch(demo.path);
+      if (!response.ok) throw new Error("Demo image could not be loaded.");
+      const image = await response.blob();
+      await chooseFile(
+        new File([image], demo.filename, { type: "image/png" }),
+        demo.analysis,
+      );
+    } catch {
+      setUploadError("Could not load this sample image. Please try again.");
+    } finally {
+      setIsLoadingDemo(false);
+    }
   }
 
   async function uploadSelectedImage() {
     if (!selectedFile || uploadedImage) return;
     setIsUploading(true);
     setUploadError(null);
+    setSaveError(null);
     setAnalysis(null);
     setAnalysisError(null);
 
@@ -156,7 +231,9 @@ function CreateListingPage() {
         setUploadError(await getApiError(response));
         return;
       }
-      setUploadedImage((await response.json()) as UploadedImage);
+      const uploaded = (await response.json()) as UploadedImage;
+      setUploadedImage(uploaded);
+      if (demoAnalysis) setAnalysis(demoAnalysis);
     } catch {
       setUploadError("Could not connect to the upload service. Please try again.");
     } finally {
@@ -169,6 +246,7 @@ function CreateListingPage() {
     setIsAnalyzing(true);
     setAnalysis(null);
     setAnalysisError(null);
+    setSaveError(null);
 
     try {
       const response = await fetch("/api/ai/analyze", {
@@ -231,6 +309,7 @@ function CreateListingPage() {
     setUploadedImage(null);
     setUploadError(null);
     setAnalysis(null);
+    setDemoAnalysis(null);
     setAnalysisError(null);
     setSaveError(null);
     if (inputRef.current) inputRef.current.value = "";
@@ -346,6 +425,37 @@ function CreateListingPage() {
             }}
           />
 
+          {!currentPreview && (
+            <div className="mt-6">
+              <p className="text-xs uppercase tracking-[0.14em] text-stone-500">
+                Try a sample illustration
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {DEMO_IMAGES.map((demo) => (
+                  <button
+                    key={demo.path}
+                    type="button"
+                    disabled={isLoadingDemo || isValidating || isUploading}
+                    onClick={() => void chooseDemoImage(demo)}
+                    className="min-w-0 border border-stone-200 bg-white p-1 text-left transition hover:border-stone-500 disabled:opacity-50"
+                  >
+                    <img
+                      src={demo.path}
+                      alt=""
+                      className="aspect-[4/3] w-full object-cover"
+                    />
+                    <span className="block truncate px-1 py-2 text-[10px] text-stone-600">
+                      {demo.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] leading-4 text-stone-500">
+                Synthetic illustrations, not real product photographs.
+              </p>
+            </div>
+          )}
+
           {uploadError && (
             <p className="mt-4 text-sm text-red-800" role="alert">
               {uploadError}
@@ -365,7 +475,7 @@ function CreateListingPage() {
                   ? "Image uploaded"
                   : "Upload image"}
           </button>
-          {uploadedImage && (
+          {uploadedImage && !analysis && (
             <button
               type="button"
               disabled={isAnalyzing || isSaving}
@@ -397,6 +507,12 @@ function CreateListingPage() {
             <p className="mt-2 text-sm text-stone-600">
               Check every detail against the product. Nothing is published automatically.
             </p>
+            {demoAnalysis && (
+              <p className="mt-3 border-l-2 border-stone-400 pl-3 text-xs leading-5 text-stone-600">
+                Sample analysis loaded locally—Gemini was not called. Saving this draft still uses
+                the real database.
+              </p>
+            )}
           </div>
           <div className="grid gap-8 lg:grid-cols-[0.75fr_1fr]">
             {currentPreview && (
@@ -417,6 +533,7 @@ function CreateListingPage() {
                 Title
                 <input
                   required
+                  maxLength={160}
                   value={analysis.title}
                   onChange={(event) => updateAnalysisField("title", event.target.value)}
                   className="border border-stone-300 bg-white px-3 py-3 text-sm normal-case tracking-normal text-stone-900 outline-none focus:border-stone-700"
@@ -426,6 +543,7 @@ function CreateListingPage() {
                 Category
                 <input
                   required
+                  maxLength={100}
                   value={analysis.category}
                   onChange={(event) => updateAnalysisField("category", event.target.value)}
                   className="border border-stone-300 bg-white px-3 py-3 text-sm normal-case tracking-normal text-stone-900 outline-none focus:border-stone-700"
@@ -446,6 +564,11 @@ function CreateListingPage() {
                 >
                   {label}
                   <input
+                    maxLength={
+                      key === "visibleCondition"
+                        ? 500
+                        : 250
+                    }
                     value={analysis[key] ?? ""}
                     onChange={(event) =>
                       updateAnalysisField(key, event.target.value.trim() ? event.target.value : null)
@@ -459,6 +582,7 @@ function CreateListingPage() {
                 Description
                 <textarea
                   required
+                  maxLength={2_000}
                   rows={5}
                   value={analysis.description}
                   onChange={(event) => updateAnalysisField("description", event.target.value)}

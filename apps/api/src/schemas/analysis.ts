@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-const nullableProductDetail = z.string().trim().min(1).nullable();
+const nullableProductDetail = z.string().trim().min(1).max(250).nullable();
 
 export const productAnalysisSchema = z.object({
   brand: nullableProductDetail,
-  category: z.string().trim().min(1),
+  category: z.string().trim().min(1).max(100),
   model: nullableProductDetail,
   color: nullableProductDetail,
   material: nullableProductDetail,
-  visibleCondition: nullableProductDetail,
-  title: z.string().trim().min(1),
-  description: z.string().trim().min(1),
+  visibleCondition: z.string().trim().min(1).max(500).nullable(),
+  title: z.string().trim().min(1).max(160),
+  description: z.string().trim().min(1).max(2_000),
 });
 
 export type ProductAnalysis = z.infer<typeof productAnalysisSchema>;

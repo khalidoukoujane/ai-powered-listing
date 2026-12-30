@@ -46,6 +46,8 @@ An AI-assisted luxury resale listing tool. The MVP supports local image upload, 
 
    Open <http://localhost:5173>. The create page supports JPEG, PNG, and WebP images up to 5 MB, with a preview and replace/remove controls. Files are checked in the browser and validated again by the API before being stored locally.
 
+   Use the sample illustrations in `apps/web/public/demo/` to try the complete flow without a real product photo or Gemini usage. Selecting a sample uploads it locally and loads a matching prewritten analysis; saving, listing, opening, and deleting the draft still use the real API and database. The illustrations are synthetic and not real items.
+
     - `POST /api/uploads` accepts one multipart field containing the image and returns its temporary `imagePath` and `imageUrl`.
     - `DELETE /api/uploads/:filename` removes a temporary upload.
     - `POST /api/ai/analyze` accepts `{ "imagePath": "temp/<uploaded-filename>" }` and returns validated product details.
@@ -60,12 +62,13 @@ An AI-assisted luxury resale listing tool. The MVP supports local image upload, 
 
 ```bash
 npm run build                         # Build API and frontend
-npm test --workspace @ai-lens/api # Run API tests with a mocked Gemini provider
+npm test --workspace @ai-lens/api    # Run API tests with a mocked Gemini provider
 npm run db:studio                     # Open Prisma Studio
-docker compose down                  # Stop PostgreSQL (keeps its named volume)
+docker compose down                   # Stop PostgreSQL (keeps its named volume)
 ```
 
 To remove the local database and all its data, run `docker compose down -v`.
+To regenerate the synthetic demo illustrations, run `node apps/web/scripts/generate-demo-assets.mjs`.
 
 ## Environment
 
