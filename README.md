@@ -1,6 +1,6 @@
 # AI Lens
 
-An AI-assisted luxury resale listing tool. The MVP supports local image upload and Gemini-powered product analysis.
+An AI-assisted luxury resale listing tool. The MVP supports local image upload, Gemini-powered product analysis, and saved listing drafts.
 
 ## Requirements
 
@@ -46,20 +46,23 @@ An AI-assisted luxury resale listing tool. The MVP supports local image upload a
 
    Open <http://localhost:5173>. The create page supports JPEG, PNG, and WebP images up to 5 MB, with a preview and replace/remove controls. Files are checked in the browser and validated again by the API before being stored locally.
 
-   - `POST /api/uploads` accepts one multipart field containing the image and returns its temporary `imagePath` and `imageUrl`.
-   - `DELETE /api/uploads/:filename` removes a temporary upload.
-   - `POST /api/ai/analyze` accepts `{ "imagePath": "temp/<uploaded-filename>" }` and returns validated product details.
-   - `GET /api/health` checks API availability.
+    - `POST /api/uploads` accepts one multipart field containing the image and returns its temporary `imagePath` and `imageUrl`.
+    - `DELETE /api/uploads/:filename` removes a temporary upload.
+    - `POST /api/ai/analyze` accepts `{ "imagePath": "temp/<uploaded-filename>" }` and returns validated product details.
+    - `POST /api/listings` saves an edited draft and moves its image into permanent listing storage.
+    - `GET /api/listings` and `GET /api/listings/:id` retrieve saved drafts.
+    - `DELETE /api/listings/:id` deletes a draft and its image.
+    - `GET /api/health` checks API availability.
 
-   Temporary images older than 24 hours are removed when the API starts. Failed analyses also remove their temporary image. Uploaded images are served from `/uploads/`.
+   Temporary images older than 24 hours are removed when the API starts. Failed analyses also remove their temporary image. Saved listing images are served from `/uploads/listings/`.
 
 ## Useful commands
 
 ```bash
-npm run build       # Build API and frontend
+npm run build                         # Build API and frontend
 npm test --workspace @ai-lens/api # Run API tests with a mocked Gemini provider
-npm run db:studio   # Open Prisma Studio
-docker compose down # Stop PostgreSQL (keeps its named volume)
+npm run db:studio                     # Open Prisma Studio
+docker compose down                  # Stop PostgreSQL (keeps its named volume)
 ```
 
 To remove the local database and all its data, run `docker compose down -v`.

@@ -44,7 +44,7 @@ const productResponseSchema = {
     },
     description: {
       type: Type.STRING,
-      description: "Factual listing description using only visible, supported details.",
+      description: "Polished seller-ready listing copy using only visible, supported details.",
     },
   },
   required: [
@@ -64,10 +64,16 @@ const ANALYSIS_PROMPT = `Analyze the product shown in the image for a resale lis
 Rules:
 - Report visual observations only, not assumptions. Describe only details supported by the image. Never invent specifications, materials, dimensions, age, or product identifiers.
 - Use null for brand, model, color, material, or visible condition when the detail is not clearly identifiable.
+- Identify a brand only from clearly visible branding; do not infer a brand or model from resemblance alone.
 - Use "Unknown" for category only if the product category itself cannot be determined.
 - Condition observations must be limited to visible wear or damage; do not infer how the item was used or cared for.
 - Never claim that an item is authentic or counterfeit, and do not imply authenticity.
-- Write a concise, factual title and description. Do not add details that are not visible or otherwise clearly supported.
+- Write the title and description as public-facing seller listing copy, not as an image-analysis report.
+- Do not say "the image shows", "I can see", or narrate the act of looking at the photo.
+- Make the description concise, polished, and inviting in a restrained luxury-resale tone. Use two to four natural sentences and lead with the item and its clearly visible attributes.
+- Mention visible wear honestly, but do not call an item "excellent", "like new", or similar unless the image clearly supports that assessment.
+- Use appealing wording without hype or unsupported claims about quality, functionality, rarity, provenance, or performance. Omit unknown details rather than filling them with guesses.
+- Keep the title concise and factual, using only supported details.
 - Return only the requested structured JSON.`;
 
 export type SupportedImageMimeType = "image/jpeg" | "image/png" | "image/webp";

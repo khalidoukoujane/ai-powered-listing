@@ -7,7 +7,9 @@ import fastifyStatic from "@fastify/static";
 import dotenv from "dotenv";
 import Fastify from "fastify";
 import { analysisRoutes } from "./routes/analysis.js";
+import { listingsRoutes } from "./routes/listings.js";
 import { uploadRoutes } from "./routes/uploads.js";
+import { prisma } from "./db/prisma.js";
 
 const app = Fastify({ logger: true });
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -32,6 +34,10 @@ await app.register(fastifyStatic, {
 });
 await app.register(uploadRoutes, { uploadDirectory });
 await app.register(analysisRoutes, { uploadDirectory });
+await app.register(listingsRoutes, { uploadDirectory, prismaClient: prisma });
+app.addHook("onClose", async () => {
+  await prisma.$disconnect();
+});
 
 app.get("/api/health", async () => ({
   status: "ok",

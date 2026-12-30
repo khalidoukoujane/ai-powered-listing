@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Route, Routes, useNavigate } from "react-router-dom";
+import { SiteFooter, SiteHeader } from "./components/SiteChrome";
+import { ListingDetailPage } from "./pages/ListingDetailPage";
+import { SavedListingsPage } from "./pages/SavedListingsPage";
+import type { Listing, ProductAnalysis } from "./types/listing";
 
 type HealthResponse = {
   status: string;
@@ -9,17 +13,6 @@ type HealthResponse = {
 type UploadedImage = {
   imagePath: string;
   imageUrl: string;
-};
-
-type ProductAnalysis = {
-  brand: string | null;
-  category: string;
-  model: string | null;
-  color: string | null;
-  material: string | null;
-  visibleCondition: string | null;
-  title: string;
-  description: string;
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -63,13 +56,14 @@ async function decodeImage(file: File): Promise<boolean> {
 async function getApiError(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { error?: { message?: string } };
-    return body.error?.message ?? "The upload could not be completed.";
+    return body.error?.message ?? "The request could not be completed.";
   } catch {
-    return "The upload could not be completed.";
+    return "The request could not be completed.";
   }
 }
 
-function HomePage() {
+function CreateListingPage() {
+  const navigate = useNavigate();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -78,9 +72,11 @@ function HomePage() {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<ProductAnalysis | null>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -116,7 +112,7 @@ function HomePage() {
   }
 
   async function chooseFile(file?: File) {
-    if (!file || isValidating || isUploading || isAnalyzing) return;
+    if (!file || isValidating || isUploading || isAnalyzing || isSaving) return;
     setUploadError(null);
     setAnalysis(null);
     setAnalysisError(null);
@@ -169,7 +165,7 @@ function HomePage() {
   }
 
   async function analyzeUploadedImage() {
-    if (!uploadedImage || isAnalyzing) return;
+    if (!uploadedImage || isAnalyzing || isSaving) return;
     setIsAnalyzing(true);
     setAnalysis(null);
     setAnalysisError(null);
@@ -194,6 +190,41 @@ function HomePage() {
     }
   }
 
+  function updateAnalysisField<Key extends keyof ProductAnalysis>(
+    key: Key,
+    value: ProductAnalysis[Key],
+  ) {
+    setAnalysis((current) => (current ? { ...current, [key]: value } : current));
+    setSaveError(null);
+  }
+
+  async function saveListing() {
+    if (!analysis || !uploadedImage || isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      const response = await fetch("/api/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imagePath: uploadedImage.imagePath,
+          ...analysis,
+        }),
+      });
+      if (!response.ok) {
+        setSaveError(await getApiError(response));
+        return;
+      }
+      const listing = (await response.json()) as Listing;
+      navigate(`/listings/${listing.id}`);
+    } catch {
+      setSaveError("Could not connect to the listing service. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   function removeSelectedImage() {
     if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
     setSelectedFile(null);
@@ -201,6 +232,7 @@ function HomePage() {
     setUploadError(null);
     setAnalysis(null);
     setAnalysisError(null);
+    setSaveError(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -208,14 +240,7 @@ function HomePage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8 sm:px-10">
-      <header className="flex items-center justify-between border-b border-stone-300 pb-5">
-        <Link className="text-xs font-semibold tracking-[0.25em]" to="/">
-          AI <span className="font-normal text-stone-500">LENS</span>
-        </Link>
-        <span className="text-xs uppercase tracking-[0.18em] text-stone-500">
-          Seller studio
-        </span>
-      </header>
+      <SiteHeader />
       <section className="grid flex-1 gap-12 py-12 md:grid-cols-[1fr_0.9fr] md:items-center md:py-20">
         <div>
           <p className="mb-5 text-xs uppercase tracking-[0.25em] text-stone-500">
@@ -253,7 +278,7 @@ function HomePage() {
               <div className="absolute right-3 top-3 flex gap-2">
                 <button
                   type="button"
-                  disabled={isUploading || isValidating || isAnalyzing}
+                  disabled={isUploading || isValidating || isAnalyzing || isSaving}
                   onClick={() => inputRef.current?.click()}
                   className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
                 >
@@ -261,7 +286,7 @@ function HomePage() {
                 </button>
                 <button
                   type="button"
-                  disabled={isUploading || isValidating || isAnalyzing}
+                  disabled={isUploading || isValidating || isAnalyzing || isSaving}
                   onClick={removeSelectedImage}
                   className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
                 >
@@ -343,7 +368,7 @@ function HomePage() {
           {uploadedImage && (
             <button
               type="button"
-              disabled={isAnalyzing}
+              disabled={isAnalyzing || isSaving}
               onClick={() => void analyzeUploadedImage()}
               className="mt-3 w-full border border-stone-800 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-stone-800 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -364,49 +389,104 @@ function HomePage() {
         >
           <div className="mb-6">
             <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
-              Image analysis
+              Listing draft
             </p>
             <h2 id="analysis-heading" className="mt-2 font-serif text-3xl text-stone-900">
-              First observations
+              Review and edit
             </h2>
             <p className="mt-2 text-sm text-stone-600">
-              AI-generated details can be uncertain. Review them before using them in a listing.
+              Check every detail against the product. Nothing is published automatically.
             </p>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              ["Brand", analysis.brand],
-              ["Category", analysis.category],
-              ["Model", analysis.model],
-              ["Color", analysis.color],
-              ["Material", analysis.material],
-              ["Visible condition", analysis.visibleCondition],
-            ].map(([label, value]) => (
-              <div key={label} className="border border-stone-300 bg-white/60 p-4">
-                <p className="text-xs uppercase tracking-[0.14em] text-stone-500">{label}</p>
-                <p className="mt-2 text-sm text-stone-800">{value || "Not identified"}</p>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 grid gap-4 md:grid-cols-2">
-            <div className="border border-stone-300 bg-white/60 p-5">
-              <p className="text-xs uppercase tracking-[0.14em] text-stone-500">
-                Suggested title
-              </p>
-              <p className="mt-3 font-serif text-xl text-stone-900">{analysis.title}</p>
-            </div>
-            <div className="border border-stone-300 bg-white/60 p-5">
-              <p className="text-xs uppercase tracking-[0.14em] text-stone-500">
-                Suggested description
-              </p>
-              <p className="mt-3 text-sm leading-6 text-stone-700">{analysis.description}</p>
-            </div>
+          <div className="grid gap-8 lg:grid-cols-[0.75fr_1fr]">
+            {currentPreview && (
+              <img
+                src={currentPreview}
+                alt="Product image being used for this listing"
+                className="aspect-[4/3] w-full bg-stone-100 object-contain"
+              />
+            )}
+            <form
+              className="grid gap-4 sm:grid-cols-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveListing();
+              }}
+            >
+              <label className="grid gap-2 text-xs uppercase tracking-[0.12em] text-stone-600">
+                Title
+                <input
+                  required
+                  value={analysis.title}
+                  onChange={(event) => updateAnalysisField("title", event.target.value)}
+                  className="border border-stone-300 bg-white px-3 py-3 text-sm normal-case tracking-normal text-stone-900 outline-none focus:border-stone-700"
+                />
+              </label>
+              <label className="grid gap-2 text-xs uppercase tracking-[0.12em] text-stone-600">
+                Category
+                <input
+                  required
+                  value={analysis.category}
+                  onChange={(event) => updateAnalysisField("category", event.target.value)}
+                  className="border border-stone-300 bg-white px-3 py-3 text-sm normal-case tracking-normal text-stone-900 outline-none focus:border-stone-700"
+                />
+              </label>
+              {(
+                [
+                  ["brand", "Brand"],
+                  ["model", "Model"],
+                  ["color", "Color"],
+                  ["material", "Material"],
+                  ["visibleCondition", "Visible condition"],
+                ] as const
+              ).map(([key, label]) => (
+                <label
+                  key={key}
+                  className="grid gap-2 text-xs uppercase tracking-[0.12em] text-stone-600"
+                >
+                  {label}
+                  <input
+                    value={analysis[key] ?? ""}
+                    onChange={(event) =>
+                      updateAnalysisField(key, event.target.value.trim() ? event.target.value : null)
+                    }
+                    placeholder="Not identified"
+                    className="border border-stone-300 bg-white px-3 py-3 text-sm normal-case tracking-normal text-stone-900 outline-none placeholder:text-stone-400 focus:border-stone-700"
+                  />
+                </label>
+              ))}
+              <label className="grid gap-2 text-xs uppercase tracking-[0.12em] text-stone-600 sm:col-span-2">
+                Description
+                <textarea
+                  required
+                  rows={5}
+                  value={analysis.description}
+                  onChange={(event) => updateAnalysisField("description", event.target.value)}
+                  className="resize-y border border-stone-300 bg-white px-3 py-3 text-sm normal-case leading-6 tracking-normal text-stone-900 outline-none focus:border-stone-700"
+                />
+              </label>
+              {saveError && (
+                <p className="text-sm text-red-800 sm:col-span-2" role="alert">
+                  {saveError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  isSaving ||
+                  !analysis.title.trim() ||
+                  !analysis.category.trim() ||
+                  !analysis.description.trim()
+                }
+                className="bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-300 sm:col-span-2"
+              >
+                {isSaving ? "Saving draft…" : "Save listing draft"}
+              </button>
+            </form>
           </div>
         </section>
       )}
-      <footer className="border-t border-stone-300 pt-4 text-xs text-stone-500">
-        AI Lens · Seller tools
-      </footer>
+      <SiteFooter />
     </main>
   );
 }
@@ -414,8 +494,10 @@ function HomePage() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="*" element={<HomePage />} />
+      <Route path="/" element={<CreateListingPage />} />
+      <Route path="/listings" element={<SavedListingsPage />} />
+      <Route path="/listings/:id" element={<ListingDetailPage />} />
+      <Route path="*" element={<CreateListingPage />} />
     </Routes>
   );
 }
