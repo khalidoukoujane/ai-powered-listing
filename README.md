@@ -1,6 +1,6 @@
 # AI Lens
 
-An AI-assisted luxury resale listing tool. This repository currently contains the project foundation for the MVP.
+An AI-assisted luxury resale listing tool. This repository currently includes the project foundation and local image-upload workflow.
 
 ## Requirements
 
@@ -36,7 +36,13 @@ An AI-assisted luxury resale listing tool. This repository currently contains th
    npm run dev
    ```
 
-   Open <http://localhost:5173>. The page reports whether the frontend can reach the API. The API health endpoint is <http://localhost:3001/api/health>.
+   Open <http://localhost:5173>. The create page supports JPEG, PNG, and WebP images up to 5 MB, with a preview and replace/remove controls. Files are checked in the browser and validated again by the API before being stored locally.
+
+   - `POST /api/uploads` accepts one multipart field containing the image and returns its temporary `imagePath` and `imageUrl`.
+   - `DELETE /api/uploads/:filename` removes a temporary upload.
+   - `GET /api/health` checks API availability.
+
+   Temporary images older than 24 hours are removed when the API starts. Uploaded images are served from `/uploads/`.
 
 ## Useful commands
 

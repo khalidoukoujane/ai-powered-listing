@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 
 type HealthResponse = {
@@ -6,9 +6,80 @@ type HealthResponse = {
   service: string;
 };
 
+type UploadedImage = {
+  imagePath: string;
+  imageUrl: string;
+};
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const EXTENSION_MIME: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+function validateImageMetadata(file: File): string | null {
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  const expectedMime = EXTENSION_MIME[extension];
+
+  if (!expectedMime) {
+    return "Choose a JPEG, PNG, or WebP image.";
+  }
+  if (file.size === 0) {
+    return "That file is empty. Choose another image.";
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return "Image must be 5 MB or smaller.";
+  }
+  if (file.type && file.type.toLowerCase() !== expectedMime) {
+    return "The file extension and image type do not match.";
+  }
+  return null;
+}
+
+async function decodeImage(file: File): Promise<boolean> {
+  try {
+    const image = await createImageBitmap(file);
+    const isValid = image.width > 0 && image.height > 0;
+    image.close();
+    return isValid;
+  } catch {
+    return false;
+  }
+}
+
+async function getApiError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: { message?: string } };
+    return body.error?.message ?? "The upload could not be completed.";
+  } catch {
+    return "The upload could not be completed.";
+  }
+}
+
 function HomePage() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [apiError, setApiError] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isValidating, setIsValidating] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
 
   useEffect(() => {
     fetch("/api/health")
@@ -17,8 +88,77 @@ function HomePage() {
         return response.json() as Promise<HealthResponse>;
       })
       .then(setHealth)
-      .catch(() => setError("Could not connect to the API."));
+      .catch(() => setApiError("Could not connect to the API."));
   }, []);
+
+  async function deleteTemporaryUpload(image: UploadedImage) {
+    const filename = image.imagePath.split("/").pop();
+    if (!filename) return;
+    try {
+      await fetch(`/api/uploads/${encodeURIComponent(filename)}`, { method: "DELETE" });
+    } catch {
+      // The server also removes expired temporary uploads when it starts.
+    }
+  }
+
+  async function chooseFile(file?: File) {
+    if (!file || isValidating || isUploading) return;
+    setUploadError(null);
+    if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
+    setUploadedImage(null);
+    setSelectedFile(null);
+
+    const metadataError = validateImageMetadata(file);
+    if (metadataError) {
+      setUploadError(metadataError);
+      return;
+    }
+
+    setIsValidating(true);
+    const decoded = await decodeImage(file);
+    setIsValidating(false);
+    if (!decoded) {
+      setUploadError("This file could not be opened as an image. Choose a valid image.");
+      return;
+    }
+
+    setSelectedFile(file);
+  }
+
+  async function uploadSelectedImage() {
+    if (!selectedFile || uploadedImage) return;
+    setIsUploading(true);
+    setUploadError(null);
+
+    const formData = new FormData();
+    formData.append("image", selectedFile);
+
+    try {
+      const response = await fetch("/api/uploads", {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        setUploadError(await getApiError(response));
+        return;
+      }
+      setUploadedImage((await response.json()) as UploadedImage);
+    } catch {
+      setUploadError("Could not connect to the upload service. Please try again.");
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  function removeSelectedImage() {
+    if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
+    setSelectedFile(null);
+    setUploadedImage(null);
+    setUploadError(null);
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  const currentPreview = uploadedImage?.imageUrl ?? previewUrl;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8 sm:px-10">
@@ -30,29 +170,130 @@ function HomePage() {
           Seller studio
         </span>
       </header>
-      <section className="flex flex-1 flex-col justify-center py-20">
-        <p className="mb-5 text-xs uppercase tracking-[0.25em] text-stone-500">
-          A considered way to list
-        </p>
-        <h1 className="max-w-2xl font-serif text-5xl leading-tight text-stone-900 sm:text-7xl">
-          Your pieces,
-          <br />
-          presented beautifully.
-        </h1>
-        <p className="mt-6 max-w-lg text-base leading-7 text-stone-600">
-          Create thoughtful listings for pre-loved luxury, starting with a
-          photograph.
-        </p>
-        <div className="mt-10">
+      <section className="grid flex-1 gap-12 py-12 md:grid-cols-[1fr_0.9fr] md:items-center md:py-20">
+        <div>
+          <p className="mb-5 text-xs uppercase tracking-[0.25em] text-stone-500">
+            A considered way to list
+          </p>
+          <h1 className="max-w-2xl font-serif text-5xl leading-tight text-stone-900 sm:text-7xl">
+            Your pieces,
+            <br />
+            presented beautifully.
+          </h1>
+          <p className="mt-6 max-w-lg text-base leading-7 text-stone-600">
+            Begin with a clear photograph of the piece you would like to list.
+          </p>
+          <div className="mt-8">
           <span
             className={`inline-flex items-center gap-2 text-sm ${
-              health ? "text-emerald-800" : error ? "text-red-800" : "text-stone-500"
+              health ? "text-emerald-800" : apiError ? "text-red-800" : "text-stone-500"
             }`}
             role="status"
           >
             <span className="h-2 w-2 rounded-full bg-current" />
-            {health ? "API connected" : error ?? "Connecting to API…"}
+            {health ? "Upload service connected" : apiError ?? "Connecting to API…"}
           </span>
+          </div>
+        </div>
+
+        <div className="rounded-sm border border-stone-300 bg-white/70 p-4 sm:p-6">
+          {currentPreview ? (
+            <div className="relative">
+              <img
+                src={currentPreview}
+                alt={selectedFile ? `Preview of ${selectedFile.name}` : "Selected product"}
+                className="aspect-[4/3] w-full bg-stone-100 object-contain"
+              />
+              <div className="absolute right-3 top-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={isUploading || isValidating}
+                  onClick={() => inputRef.current?.click()}
+                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  disabled={isUploading || isValidating}
+                  onClick={removeSelectedImage}
+                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
+                >
+                  Remove
+                </button>
+              </div>
+              <p className="mt-3 truncate text-sm text-stone-600">
+                {selectedFile?.name}
+                {uploadedImage && (
+                  <span className="ml-2 text-emerald-800">· Uploaded and ready</span>
+                )}
+              </p>
+            </div>
+          ) : (
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDragging(false);
+                void chooseFile(event.dataTransfer.files[0]);
+              }}
+              className={`flex min-h-72 flex-col items-center justify-center border border-dashed px-6 py-10 text-center transition ${
+                isDragging
+                  ? "border-stone-900 bg-stone-100"
+                  : "border-stone-300 bg-stone-50/60"
+              }`}
+            >
+              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-stone-300 text-xl text-stone-500">
+                +
+              </span>
+              <p className="font-serif text-xl text-stone-800">Add a product photo</p>
+              <p className="mt-2 text-sm text-stone-500">
+                JPEG, PNG, or WebP · up to 5 MB
+              </p>
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="mt-6 border border-stone-800 px-5 py-3 text-xs font-medium uppercase tracking-[0.16em] text-stone-800 transition hover:bg-stone-900 hover:text-white"
+              >
+                Choose image
+              </button>
+            </div>
+          )}
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+            className="sr-only"
+            onChange={(event) => {
+              void chooseFile(event.target.files?.[0]);
+              event.currentTarget.value = "";
+            }}
+          />
+
+          {uploadError && (
+            <p className="mt-4 text-sm text-red-800" role="alert">
+              {uploadError}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={!selectedFile || isValidating || isUploading || Boolean(uploadedImage)}
+            onClick={() => void uploadSelectedImage()}
+            className="mt-5 w-full bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-300"
+          >
+            {isValidating
+              ? "Checking image…"
+              : isUploading
+                ? "Uploading…"
+                : uploadedImage
+                  ? "Image uploaded"
+                  : "Upload image"}
+          </button>
         </div>
       </section>
       <footer className="border-t border-stone-300 pt-4 text-xs text-stone-500">
