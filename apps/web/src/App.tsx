@@ -557,6 +557,58 @@ function CreateListingPage() {
           )}
         </div>
       </section>
+      {isAnalyzing && !analysis && (
+        <section
+          className="soft-enter mb-12 border-t border-stone-300 pt-8"
+          aria-labelledby="analysis-loading-heading"
+          aria-busy="true"
+        >
+          <div className="mb-6">
+            <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
+              Listing draft
+            </p>
+            <h2
+              id="analysis-loading-heading"
+              className="mt-2 font-serif text-3xl text-stone-900"
+            >
+              Preparing your listing draft
+            </h2>
+            <p className="mt-2 text-sm text-stone-600" role="status" aria-live="polite">
+              Analyzing the product and drafting seller-ready details…
+            </p>
+          </div>
+          <div className="grid gap-8 lg:grid-cols-[0.75fr_1fr]">
+            {currentPreview && (
+              <img
+                src={currentPreview}
+                alt="Product being analyzed"
+                className="aspect-[4/3] w-full bg-stone-100 object-contain"
+              />
+            )}
+            <div className="grid content-start gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <div className="h-3 w-12 animate-pulse rounded bg-stone-200" />
+                <div className="h-11 animate-pulse rounded-sm border border-stone-200 bg-stone-100" />
+              </div>
+              <div className="space-y-2">
+                <div className="h-3 w-16 animate-pulse rounded bg-stone-200" />
+                <div className="h-11 animate-pulse rounded-sm border border-stone-200 bg-stone-100" />
+              </div>
+              {["Brand", "Color", "Material", "Condition"].map((label) => (
+                <div key={label} className="space-y-2">
+                  <div className="h-3 w-14 animate-pulse rounded bg-stone-200" />
+                  <div className="h-11 animate-pulse rounded-sm border border-stone-200 bg-stone-100" />
+                </div>
+              ))}
+              <div className="space-y-2 sm:col-span-2">
+                <div className="h-3 w-20 animate-pulse rounded bg-stone-200" />
+                <div className="h-32 animate-pulse rounded-sm border border-stone-200 bg-stone-100" />
+              </div>
+              <div className="h-14 animate-pulse rounded-sm bg-stone-300 sm:col-span-2" />
+            </div>
+          </div>
+        </section>
+      )}
       {analysis && (
         <section
           key="listing-draft"
