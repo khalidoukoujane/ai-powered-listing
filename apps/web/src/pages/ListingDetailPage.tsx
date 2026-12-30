@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { SiteFooter, SiteHeader } from "../components/SiteChrome";
 import type { Listing } from "../types/listing";
 
@@ -15,6 +15,8 @@ async function apiError(response: Response): Promise<string> {
 export function ListingDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const justSaved = Boolean((location.state as { justSaved?: boolean } | null)?.justSaved);
   const [listing, setListing] = useState<Listing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -85,14 +87,32 @@ export function ListingDetailPage() {
         >
           ← Back to saved listings
         </Link>
-        {isLoading && <p className="mt-10 text-sm text-stone-500">Loading listing…</p>}
+        {isLoading && (
+          <p className="mt-10 inline-flex items-center gap-2 text-sm text-stone-500" role="status">
+            <span
+              aria-hidden="true"
+              className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-stone-400 border-r-transparent"
+            />
+            Loading listing…
+          </p>
+        )}
         {error && (
           <p className="mt-8 text-sm text-red-800" role="alert">
             {error}
           </p>
         )}
         {listing && (
-          <div className="mt-8 grid gap-8 md:grid-cols-[1fr_0.9fr]">
+          <div className="soft-enter mt-8 grid gap-8 md:grid-cols-[1fr_0.9fr]">
+            {justSaved && (
+              <p
+                className="soft-enter flex items-center gap-2 border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 md:col-span-2"
+                role="status"
+                aria-live="polite"
+              >
+                <span aria-hidden="true">✓</span>
+                Draft saved. It is ready for your review and has not been published.
+              </p>
+            )}
             <img
               src={listing.imageUrl}
               alt={listing.title}
@@ -127,7 +147,8 @@ export function ListingDetailPage() {
                 type="button"
                 disabled={isDeleting}
                 onClick={() => void deleteListing()}
-                className="mt-8 border border-red-800 px-4 py-3 text-xs uppercase tracking-[0.14em] text-red-800 transition hover:bg-red-50 disabled:opacity-50"
+                aria-busy={isDeleting}
+                className="mt-8 border border-red-800 px-4 py-3 text-xs uppercase tracking-[0.14em] text-red-800 transition duration-200 hover:bg-red-50 active:scale-[0.99] disabled:opacity-50"
               >
                 {isDeleting ? "Deleting…" : "Delete listing"}
               </button>

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 export function SiteHeader() {
   return (
@@ -7,18 +7,31 @@ export function SiteHeader() {
         AI <span className="font-normal text-stone-500">LENS</span>
       </Link>
       <nav aria-label="Main navigation" className="flex items-center gap-3 sm:gap-5">
-        <Link
-          className="text-[10px] uppercase tracking-[0.12em] text-stone-600 hover:text-stone-950 sm:text-xs"
+        <NavLink
+          end
+          className={({ isActive }) =>
+            `border-b pb-1 text-[10px] uppercase tracking-[0.12em] transition-colors duration-200 sm:text-xs ${
+              isActive
+                ? "border-stone-900 text-stone-950"
+                : "border-transparent text-stone-600 hover:text-stone-950"
+            }`
+          }
           to="/"
         >
           Create listing
-        </Link>
-        <Link
-          className="text-[10px] uppercase tracking-[0.12em] text-stone-600 hover:text-stone-950 sm:text-xs"
+        </NavLink>
+        <NavLink
+          className={({ isActive }) =>
+            `border-b pb-1 text-[10px] uppercase tracking-[0.12em] transition-colors duration-200 sm:text-xs ${
+              isActive
+                ? "border-stone-900 text-stone-950"
+                : "border-transparent text-stone-600 hover:text-stone-950"
+            }`
+          }
           to="/listings"
         >
           Saved listings
-        </Link>
+        </NavLink>
       </nav>
     </header>
   );

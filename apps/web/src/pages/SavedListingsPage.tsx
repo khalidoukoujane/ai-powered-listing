@@ -51,7 +51,15 @@ export function SavedListingsPage() {
           Drafts you have saved for review.
         </p>
 
-        {isLoading && <p className="mt-10 text-sm text-stone-500">Loading listings…</p>}
+        {isLoading && (
+          <p className="mt-10 inline-flex items-center gap-2 text-sm text-stone-500" role="status">
+            <span
+              aria-hidden="true"
+              className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-stone-400 border-r-transparent"
+            />
+            Loading listings…
+          </p>
+        )}
         {error && (
           <p className="mt-10 text-sm text-red-800" role="alert">
             {error}
@@ -65,7 +73,7 @@ export function SavedListingsPage() {
             </p>
             <Link
               to="/"
-              className="mt-6 inline-block bg-stone-900 px-5 py-3 text-xs uppercase tracking-[0.16em] text-white hover:bg-stone-700"
+              className="mt-6 inline-block bg-stone-900 px-5 py-3 text-xs uppercase tracking-[0.16em] text-white transition duration-200 hover:-translate-y-0.5 hover:bg-stone-700 active:translate-y-0"
             >
               Create a listing
             </Link>
@@ -77,12 +85,13 @@ export function SavedListingsPage() {
               <Link
                 key={listing.id}
                 to={`/listings/${listing.id}`}
-                className="group border border-stone-300 bg-white/70 transition hover:border-stone-500"
+                style={{ animationDelay: `${Math.min(listings.indexOf(listing) * 45, 270)}ms` }}
+                className="soft-enter group border border-stone-300 bg-white/70 transition duration-200 hover:-translate-y-1 hover:border-stone-500 hover:shadow-sm"
               >
                 <img
                   src={listing.imageUrl}
                   alt={listing.title}
-                  className="aspect-[4/3] w-full bg-stone-100 object-cover"
+                  className="aspect-[4/3] w-full bg-stone-100 object-cover transition-transform duration-300 group-hover:scale-[1.015]"
                 />
                 <div className="p-4">
                   <p className="text-xs uppercase tracking-[0.14em] text-stone-500">

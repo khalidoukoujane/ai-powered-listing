@@ -93,6 +93,15 @@ function validateImageMetadata(file: File): string | null {
   return null;
 }
 
+function Spinner() {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-r-transparent"
+    />
+  );
+}
+
 async function decodeImage(file: File): Promise<boolean> {
   try {
     const image = await createImageBitmap(file);
@@ -295,7 +304,7 @@ function CreateListingPage() {
         return;
       }
       const listing = (await response.json()) as Listing;
-      navigate(`/listings/${listing.id}`);
+      navigate(`/listings/${listing.id}`, { state: { justSaved: true } });
     } catch {
       setSaveError("Could not connect to the listing service. Please try again.");
     } finally {
@@ -316,6 +325,8 @@ function CreateListingPage() {
   }
 
   const currentPreview = uploadedImage?.imageUrl ?? previewUrl;
+  const activeStep = analysis ? 3 : uploadedImage ? 2 : selectedFile ? 1 : 0;
+  const steps = ["Choose photo", "Analyze", "Review draft"];
 
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8 sm:px-10">
@@ -339,6 +350,7 @@ function CreateListingPage() {
               health ? "text-emerald-800" : apiError ? "text-red-800" : "text-stone-500"
             }`}
             role="status"
+            aria-live="polite"
           >
             <span className="h-2 w-2 rounded-full bg-current" />
             {health ? "Upload service connected" : apiError ?? "Connecting to API…"}
@@ -346,9 +358,44 @@ function CreateListingPage() {
           </div>
         </div>
 
-        <div className="rounded-sm border border-stone-300 bg-white/70 p-4 sm:p-6">
+        <div className="rounded-sm border border-stone-300 bg-white/70 p-4 transition-shadow duration-300 hover:shadow-sm sm:p-6">
+          <ol
+            aria-label="Listing progress"
+            className="mb-5 grid grid-cols-3 border-b border-stone-200 pb-4"
+          >
+            {steps.map((step, index) => {
+              const complete = index < activeStep;
+              const active = index === activeStep;
+              return (
+                <li
+                  key={step}
+                  aria-current={active ? "step" : undefined}
+                  className={`flex items-center gap-2 text-[10px] uppercase tracking-[0.1em] transition-colors duration-200 sm:text-xs ${
+                    active
+                      ? "font-medium text-stone-900"
+                      : complete
+                        ? "text-emerald-800"
+                        : "text-stone-400"
+                  }`}
+                >
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] ${
+                      active
+                        ? "border-stone-900 bg-stone-900 text-white"
+                        : complete
+                          ? "border-emerald-800"
+                          : "border-stone-300"
+                    }`}
+                  >
+                    {complete ? "✓" : index + 1}
+                  </span>
+                  <span className="leading-tight">{step}</span>
+                </li>
+              );
+            })}
+          </ol>
           {currentPreview ? (
-            <div className="relative">
+            <div key={currentPreview} className="soft-enter relative">
               <img
                 src={currentPreview}
                 alt={selectedFile ? `Preview of ${selectedFile.name}` : "Selected product"}
@@ -359,7 +406,7 @@ function CreateListingPage() {
                   type="button"
                   disabled={isUploading || isValidating || isAnalyzing || isSaving}
                   onClick={() => inputRef.current?.click()}
-                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
+                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-white active:translate-y-0 disabled:opacity-60"
                 >
                   Replace
                 </button>
@@ -367,7 +414,7 @@ function CreateListingPage() {
                   type="button"
                   disabled={isUploading || isValidating || isAnalyzing || isSaving}
                   onClick={removeSelectedImage}
-                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
+                  className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:bg-white active:translate-y-0 disabled:opacity-60"
                 >
                   Remove
                 </button>
@@ -391,7 +438,7 @@ function CreateListingPage() {
                 setIsDragging(false);
                 void chooseFile(event.dataTransfer.files[0]);
               }}
-              className={`flex min-h-72 flex-col items-center justify-center border border-dashed px-6 py-10 text-center transition ${
+              className={`flex min-h-72 flex-col items-center justify-center border border-dashed px-6 py-10 text-center transition-colors duration-200 ${
                 isDragging
                   ? "border-stone-900 bg-stone-100"
                   : "border-stone-300 bg-stone-50/60"
@@ -437,7 +484,7 @@ function CreateListingPage() {
                     type="button"
                     disabled={isLoadingDemo || isValidating || isUploading}
                     onClick={() => void chooseDemoImage(demo)}
-                    className="min-w-0 border border-stone-200 bg-white p-1 text-left transition hover:border-stone-500 disabled:opacity-50"
+                    className="min-w-0 border border-stone-200 bg-white p-1 text-left transition duration-200 hover:-translate-y-0.5 hover:border-stone-500 hover:shadow-sm active:translate-y-0 disabled:opacity-50"
                   >
                     <img
                       src={demo.path}
@@ -456,6 +503,17 @@ function CreateListingPage() {
             </div>
           )}
 
+          <p className="sr-only" role="status" aria-live="polite">
+            {isValidating
+              ? "Checking image."
+              : isLoadingDemo
+                ? "Loading sample illustration."
+                : isUploading
+                  ? "Uploading image."
+                  : uploadedImage
+                    ? "Image uploaded and ready."
+                    : ""}
+          </p>
           {uploadError && (
             <p className="mt-4 text-sm text-red-800" role="alert">
               {uploadError}
@@ -465,8 +523,10 @@ function CreateListingPage() {
             type="button"
             disabled={!selectedFile || isValidating || isUploading || Boolean(uploadedImage)}
             onClick={() => void uploadSelectedImage()}
-            className="mt-5 w-full bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-300"
+            aria-busy={isValidating || isUploading}
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition duration-200 hover:bg-stone-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-stone-300"
           >
+            {(isValidating || isUploading) && <Spinner />}
             {isValidating
               ? "Checking image…"
               : isUploading
@@ -480,11 +540,16 @@ function CreateListingPage() {
               type="button"
               disabled={isAnalyzing || isSaving}
               onClick={() => void analyzeUploadedImage()}
-              className="mt-3 w-full border border-stone-800 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-stone-800 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-busy={isAnalyzing}
+              className="mt-3 inline-flex w-full items-center justify-center gap-2 border border-stone-800 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-stone-800 transition duration-200 hover:bg-stone-100 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
             >
+              {isAnalyzing && <Spinner />}
               {isAnalyzing ? "Analyzing image…" : "Analyze image"}
             </button>
           )}
+          <p className="sr-only" role="status" aria-live="polite">
+            {isAnalyzing ? "Analyzing image." : analysis ? "Analysis is ready to review." : ""}
+          </p>
           {analysisError && (
             <p className="mt-4 text-sm text-red-800" role="alert">
               {analysisError}
@@ -494,8 +559,10 @@ function CreateListingPage() {
       </section>
       {analysis && (
         <section
-          className="mb-12 border-t border-stone-300 pt-8"
+          key="listing-draft"
+          className="soft-enter mb-12 border-t border-stone-300 pt-8"
           aria-labelledby="analysis-heading"
+          aria-busy={isSaving}
         >
           <div className="mb-6">
             <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
@@ -596,16 +663,21 @@ function CreateListingPage() {
               )}
               <button
                 type="submit"
+                aria-busy={isSaving}
                 disabled={
                   isSaving ||
                   !analysis.title.trim() ||
                   !analysis.category.trim() ||
                   !analysis.description.trim()
                 }
-                className="bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition hover:bg-stone-700 disabled:cursor-not-allowed disabled:bg-stone-300 sm:col-span-2"
+                className="inline-flex items-center justify-center gap-2 bg-stone-900 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-white transition duration-200 hover:bg-stone-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-stone-300 sm:col-span-2"
               >
+                {isSaving && <Spinner />}
                 {isSaving ? "Saving draft…" : "Save listing draft"}
               </button>
+              <p className="sr-only" role="status" aria-live="polite">
+                {isSaving ? "Saving listing draft." : ""}
+              </p>
             </form>
           </div>
         </section>
