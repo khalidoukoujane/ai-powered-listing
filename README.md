@@ -1,10 +1,10 @@
 # AI Lens
 
-An AI-assisted luxury resale listing tool. This repository currently includes the project foundation and local image-upload workflow.
+An AI-assisted luxury resale listing tool. The MVP supports local image upload and Gemini-powered product analysis.
 
 ## Requirements
 
-- Node.js 20.19+ or 22.12+
+- Node.js 22+
 - npm
 - Docker Engine and Docker Compose
 
@@ -30,7 +30,15 @@ An AI-assisted luxury resale listing tool. This repository currently includes th
    npm run db:migrate -- --name init
    ```
 
-4. Start the API and frontend:
+4. Add a Gemini API key to `.env` on the backend machine:
+
+   ```dotenv
+   GEMINI_API_KEY="your-key"
+   ```
+
+   The key is read only by the API and must never be added to frontend variables or committed.
+
+5. Start the API and frontend:
 
    ```bash
    npm run dev
@@ -40,14 +48,16 @@ An AI-assisted luxury resale listing tool. This repository currently includes th
 
    - `POST /api/uploads` accepts one multipart field containing the image and returns its temporary `imagePath` and `imageUrl`.
    - `DELETE /api/uploads/:filename` removes a temporary upload.
+   - `POST /api/ai/analyze` accepts `{ "imagePath": "temp/<uploaded-filename>" }` and returns validated product details.
    - `GET /api/health` checks API availability.
 
-   Temporary images older than 24 hours are removed when the API starts. Uploaded images are served from `/uploads/`.
+   Temporary images older than 24 hours are removed when the API starts. Failed analyses also remove their temporary image. Uploaded images are served from `/uploads/`.
 
 ## Useful commands
 
 ```bash
 npm run build       # Build API and frontend
+npm test --workspace @ai-lens/api # Run API tests with a mocked Gemini provider
 npm run db:studio   # Open Prisma Studio
 docker compose down # Stop PostgreSQL (keeps its named volume)
 ```
@@ -56,4 +66,4 @@ To remove the local database and all its data, run `docker compose down -v`.
 
 ## Environment
 
-See `.env.example` for the available variables. `GEMINI_API_KEY` is not needed for the current foundation; AI analysis will be added in a later milestone. Never commit a real `.env` file or API credentials.
+See `.env.example` for the available variables. Never commit a real `.env` file or API credentials.

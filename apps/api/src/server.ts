@@ -1,17 +1,19 @@
-import "dotenv/config";
 import { mkdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import fastifyStatic from "@fastify/static";
+import dotenv from "dotenv";
 import Fastify from "fastify";
+import { analysisRoutes } from "./routes/analysis.js";
 import { uploadRoutes } from "./routes/uploads.js";
 
 const app = Fastify({ logger: true });
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+dotenv.config({ path: resolve(projectRoot, ".env") });
 const port = Number(process.env.PORT ?? 3001);
 const frontendUrl = process.env.FRONTEND_URL ?? "http://localhost:5173";
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const uploadDirectory = resolve(projectRoot, process.env.UPLOAD_DIR ?? "./uploads");
 
 await app.register(cors, { origin: frontendUrl });
@@ -29,6 +31,7 @@ await app.register(fastifyStatic, {
   prefix: "/uploads/",
 });
 await app.register(uploadRoutes, { uploadDirectory });
+await app.register(analysisRoutes, { uploadDirectory });
 
 app.get("/api/health", async () => ({
   status: "ok",

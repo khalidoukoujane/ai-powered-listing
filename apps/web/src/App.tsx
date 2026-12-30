@@ -11,6 +11,17 @@ type UploadedImage = {
   imageUrl: string;
 };
 
+type ProductAnalysis = {
+  brand: string | null;
+  category: string;
+  model: string | null;
+  color: string | null;
+  material: string | null;
+  visibleCondition: string | null;
+  title: string;
+  description: string;
+};
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const EXTENSION_MIME: Record<string, string> = {
   jpg: "image/jpeg",
@@ -65,8 +76,11 @@ function HomePage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<ProductAnalysis | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [isValidating, setIsValidating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -102,8 +116,10 @@ function HomePage() {
   }
 
   async function chooseFile(file?: File) {
-    if (!file || isValidating || isUploading) return;
+    if (!file || isValidating || isUploading || isAnalyzing) return;
     setUploadError(null);
+    setAnalysis(null);
+    setAnalysisError(null);
     if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
     setUploadedImage(null);
     setSelectedFile(null);
@@ -129,6 +145,8 @@ function HomePage() {
     if (!selectedFile || uploadedImage) return;
     setIsUploading(true);
     setUploadError(null);
+    setAnalysis(null);
+    setAnalysisError(null);
 
     const formData = new FormData();
     formData.append("image", selectedFile);
@@ -150,11 +168,39 @@ function HomePage() {
     }
   }
 
+  async function analyzeUploadedImage() {
+    if (!uploadedImage || isAnalyzing) return;
+    setIsAnalyzing(true);
+    setAnalysis(null);
+    setAnalysisError(null);
+
+    try {
+      const response = await fetch("/api/ai/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imagePath: uploadedImage.imagePath }),
+      });
+      if (!response.ok) {
+        setAnalysisError(await getApiError(response));
+        // Failed analyses remove the temporary server file; let the seller re-upload.
+        setUploadedImage(null);
+        return;
+      }
+      setAnalysis((await response.json()) as ProductAnalysis);
+    } catch {
+      setAnalysisError("Could not connect to the AI service. Please try again.");
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+
   function removeSelectedImage() {
     if (uploadedImage) void deleteTemporaryUpload(uploadedImage);
     setSelectedFile(null);
     setUploadedImage(null);
     setUploadError(null);
+    setAnalysis(null);
+    setAnalysisError(null);
     if (inputRef.current) inputRef.current.value = "";
   }
 
@@ -207,7 +253,7 @@ function HomePage() {
               <div className="absolute right-3 top-3 flex gap-2">
                 <button
                   type="button"
-                  disabled={isUploading || isValidating}
+                  disabled={isUploading || isValidating || isAnalyzing}
                   onClick={() => inputRef.current?.click()}
                   className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
                 >
@@ -215,7 +261,7 @@ function HomePage() {
                 </button>
                 <button
                   type="button"
-                  disabled={isUploading || isValidating}
+                  disabled={isUploading || isValidating || isAnalyzing}
                   onClick={removeSelectedImage}
                   className="bg-white/95 px-3 py-2 text-xs uppercase tracking-wider text-stone-700 shadow-sm transition hover:bg-white disabled:opacity-60"
                 >
@@ -294,8 +340,70 @@ function HomePage() {
                   ? "Image uploaded"
                   : "Upload image"}
           </button>
+          {uploadedImage && (
+            <button
+              type="button"
+              disabled={isAnalyzing}
+              onClick={() => void analyzeUploadedImage()}
+              className="mt-3 w-full border border-stone-800 px-5 py-4 text-xs font-medium uppercase tracking-[0.18em] text-stone-800 transition hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isAnalyzing ? "Analyzing image…" : "Analyze image"}
+            </button>
+          )}
+          {analysisError && (
+            <p className="mt-4 text-sm text-red-800" role="alert">
+              {analysisError}
+            </p>
+          )}
         </div>
       </section>
+      {analysis && (
+        <section
+          className="mb-12 border-t border-stone-300 pt-8"
+          aria-labelledby="analysis-heading"
+        >
+          <div className="mb-6">
+            <p className="text-xs uppercase tracking-[0.2em] text-stone-500">
+              Image analysis
+            </p>
+            <h2 id="analysis-heading" className="mt-2 font-serif text-3xl text-stone-900">
+              First observations
+            </h2>
+            <p className="mt-2 text-sm text-stone-600">
+              AI-generated details can be uncertain. Review them before using them in a listing.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["Brand", analysis.brand],
+              ["Category", analysis.category],
+              ["Model", analysis.model],
+              ["Color", analysis.color],
+              ["Material", analysis.material],
+              ["Visible condition", analysis.visibleCondition],
+            ].map(([label, value]) => (
+              <div key={label} className="border border-stone-300 bg-white/60 p-4">
+                <p className="text-xs uppercase tracking-[0.14em] text-stone-500">{label}</p>
+                <p className="mt-2 text-sm text-stone-800">{value || "Not identified"}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="border border-stone-300 bg-white/60 p-5">
+              <p className="text-xs uppercase tracking-[0.14em] text-stone-500">
+                Suggested title
+              </p>
+              <p className="mt-3 font-serif text-xl text-stone-900">{analysis.title}</p>
+            </div>
+            <div className="border border-stone-300 bg-white/60 p-5">
+              <p className="text-xs uppercase tracking-[0.14em] text-stone-500">
+                Suggested description
+              </p>
+              <p className="mt-3 text-sm leading-6 text-stone-700">{analysis.description}</p>
+            </div>
+          </div>
+        </section>
+      )}
       <footer className="border-t border-stone-300 pt-4 text-xs text-stone-500">
         AI Lens · Seller tools
       </footer>
