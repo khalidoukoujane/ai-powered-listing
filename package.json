@@ -1,0 +1,18 @@
+{
+  "name": "ai-lens",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev --workspace @ai-lens/api\" \"npm run dev --workspace @ai-lens/web\"",
+    "build": "npm run build --workspace @ai-lens/api && npm run build --workspace @ai-lens/web",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema prisma/schema.prisma",
+    "db:studio": "prisma studio --schema prisma/schema.prisma"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "prisma": "^6.19.0"
+  }
+}
